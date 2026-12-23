@@ -1,0 +1,88 @@
+# Оповещения ИБ: Grafana раз в 20 секунд ищет события в журналах Elasticsearch за последние 5 минут.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: security
+    folder: LinkGuard
+    interval: 20s
+    rules:
+      - uid: db-failure
+        title: "АЛЕРТ: сбой базы данных"
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {level: alert}
+        annotations:
+          summary: "PostgreSQL потерял master. Проверить: docker compose logs pg-watchdog"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: elastic
+            model:
+              refId: A
+              query: 'message:("no master" OR FAILOVER OR "database unavailable")'
+              timeField: "@timestamp"
+              metrics: [{id: "1", type: count}]
+              bucketAggs: [{id: "2", type: date_histogram, field: "@timestamp", settings: {interval: 10s}}]
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: sum, settings: {mode: dropNN}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      - uid: bruteforce
+        title: "ВАРНИНГ: подбор пароля"
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {level: warning}
+        annotations:
+          summary: "5 и больше неудачных входов за 5 минут. Адрес есть в журнале api, заблокировать: scripts/acl.sh block <ip>"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: elastic
+            model:
+              refId: A
+              query: 'message:"login failed"'
+              timeField: "@timestamp"
+              metrics: [{id: "1", type: count}]
+              bucketAggs: [{id: "2", type: date_histogram, field: "@timestamp", settings: {interval: 10s}}]
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: sum, settings: {mode: dropNN}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [4]}}]
+
+# Каждое сработавшее оповещение записывается отдельным документом в индекс linkguard-alerts
+contactPoints:
+  - orgId: 1
+    name: elastic
+    receivers:
+      - uid: elastic-alerts
+        type: webhook
+        settings:
+          url: http://172.30.4.82:9200/linkguard-alerts/_doc
+          username: elastic
+          password: $ELASTIC_PASSWORD
+
+policies:
+  - orgId: 1
+    receiver: elastic
+    group_by: [alertname]
+    group_wait: 5s
+    group_interval: 1m
+    repeat_interval: 4h

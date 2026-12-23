@@ -1,0 +1,20 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://172.30.4.70:9090
+    isDefault: true
+
+  - name: Журналы (Elasticsearch)
+    uid: elastic
+    type: elasticsearch
+    url: http://172.30.4.82:9200
+    basicAuth: true
+    basicAuthUser: elastic
+    secureJsonData:
+      basicAuthPassword: $ELASTIC_PASSWORD
+    jsonData:
+      index: filebeat-*
+      timeField: "@timestamp"
+      logMessageField: message

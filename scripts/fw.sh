@@ -1,4 +1,4 @@
 #!/bin/bash
-# Обёртка над контейнером firewall: ./scripts/fw.sh apply|show|deny <rule>|off
+# Управление firewall: fw.sh show | apply | deny <правило> | off
 cd "$(dirname "$0")/.."
-docker compose --profile firewall run --rm firewall "$@"
+docker compose exec -T firewall sh /fw/fw.sh "$@"

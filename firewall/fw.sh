@@ -20,14 +20,20 @@ rule_args() {
   echo "$(addr_args src "$2") $(addr_args dst "$3") $port_args -m comment --comment $1"
 }
 
+# iptables-restore заменяет цепочку целиком за один раз, без момента, когда правил нет
 apply() {
-  iptables -F $CHAIN
-  iptables -A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-  grep -v '^#' $RULES | grep -v '^$' | while read -r name src dst port; do
-    iptables -A $CHAIN $(rule_args "$name" "$src" "$dst" "$port") -j ACCEPT
-  done
-  iptables -A $CHAIN -s $INTERNAL -d $INTERNAL -m comment --comment default-deny -j DROP
-  iptables -A $CHAIN -j RETURN
+  {
+    echo "*filter"
+    echo ":$CHAIN - [0:0]"
+    echo "-A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+    grep -v '^#' $RULES | grep -v '^$' | while read -r name src dst port; do
+      echo "-A $CHAIN $(rule_args "$name" "$src" "$dst" "$port") -j ACCEPT"
+    done
+    echo "-A $CHAIN -s $INTERNAL -d $INTERNAL -m limit --limit 30/min -j LOG --log-prefix \"FW-DROP \""
+    echo "-A $CHAIN -s $INTERNAL -d $INTERNAL -m comment --comment default-deny -j DROP"
+    echo "-A $CHAIN -j RETURN"
+    echo "COMMIT"
+  } | iptables-restore --noflush
   echo "firewall applied"
 }
 

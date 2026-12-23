@@ -11,7 +11,7 @@ NODES = os.environ["PG_NODES"].split(",")
 CONN = "host={} dbname={} user={} password={} connect_timeout=1".format(
     "{}", os.environ["PG_DB"], os.environ["PG_USER"], os.environ["PG_PASSWORD"])
 FAILS_BEFORE_PROMOTE = 3
-INTERVAL = 2
+INTERVAL = 1
 
 
 def role(node: str):
@@ -25,6 +25,7 @@ def role(node: str):
 def main():
     fails = 0
     last = None
+    seen_master = False
     while True:
         roles = {n: role(n) for n in NODES}
         if roles != last:
@@ -34,10 +35,11 @@ def main():
         standbys = [n for n, r in roles.items() if r == "standby"]
         if masters:
             fails = 0
-        elif standbys:
+            seen_master = True
+        elif standbys and seen_master:  # после перезагрузки сначала ждём, пока master запустится
             fails += 1
             log.warning("no master for %d checks", fails)
-            if fails >= FAILS_BEFORE_PROMOTE:  # ~6 секунд без master, чтобы не реагировать на кратковременный сбой
+            if fails >= FAILS_BEFORE_PROMOTE:  # три неудачные проверки подряд, чтобы не реагировать на кратковременный сбой
                 target = standbys[0]
                 with psycopg.connect(CONN.format(target), autocommit=True) as c:
                     c.execute("SELECT pg_promote()")

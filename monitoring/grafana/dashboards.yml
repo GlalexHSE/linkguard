@@ -1,0 +1,5 @@
+apiVersion: 1
+providers:
+  - name: LinkGuard
+    options:
+      path: /etc/grafana/dashboards

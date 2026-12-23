@@ -1,0 +1,38 @@
+[ca]
+default_ca = linkguard
+
+[linkguard]
+database = certs/ca/index.txt
+serial = certs/ca/serial
+crlnumber = certs/ca/crlnumber
+new_certs_dir = certs/ca
+certificate = certs/ca/ca.crt
+private_key = certs/ca/ca.key
+default_md = sha256
+default_days = 90
+default_crl_days = 30
+unique_subject = no
+policy = policy
+x509_extensions = server
+
+[policy]
+commonName = supplied
+
+[server]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+subjectAltName = DNS:localhost, DNS:linkguard.local, IP:127.0.0.1, IP:172.30.1.5
+
+[root]
+basicConstraints = critical, CA:true
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+
+[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = localhost

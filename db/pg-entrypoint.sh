@@ -15,4 +15,12 @@ elif [ ! -s "$PGDATA/PG_VERSION" ]; then
   echo "standby: base backup from $REPLICATE_FROM done"
 fi
 
+# Старый master после failover нельзя просто включить: получилось бы два master (split-brain).
+if [ -s "$PGDATA/PG_VERSION" ] && [ ! -f "$PGDATA/standby.signal" ]; then
+  if [ "$(PGPASSWORD=$POSTGRES_PASSWORD PGCONNECT_TIMEOUT=2 psql -h "$PEER" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc 'SELECT pg_is_in_recovery()' 2>/dev/null)" = f ]; then
+    echo "start refused: $PEER is already master, run scripts/pg-rejoin.sh"
+    exit 1
+  fi
+fi
+
 exec docker-entrypoint.sh postgres -c wal_keep_size=256MB -c hot_standby=on

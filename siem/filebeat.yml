@@ -1,0 +1,22 @@
+filebeat.inputs:
+  - type: filestream
+    id: docker
+    paths: ["/var/lib/docker/containers/*/*-json.log"]
+    parsers:
+      - container: ~
+
+processors:
+  - add_docker_metadata: ~
+  # собираем журналы только нашего проекта, без журналов самого Filebeat (иначе он читал бы сам себя)
+  - drop_event.when.not.regexp.container.name: "^linkguard-"
+  - drop_event.when.regexp.container.name: "filebeat"
+
+output.elasticsearch:
+  hosts: ["http://172.30.4.82:9200"]
+  username: elastic
+  password: ${ELASTIC_PASSWORD}
+
+setup.kibana.enabled: false
+setup.template.settings:
+  index.number_of_replicas: 0
+logging.level: warning
